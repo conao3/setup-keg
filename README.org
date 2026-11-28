@@ -1,11 +1,14 @@
-#+title: setup-keg
 #+author: conao3
 
-[[https://github.com/conao3/setup-keg][https://raw.githubusercontent.com/conao3/files/master/blob/headers/png/setup-keg.png]]
+#+html: <p align="center"><img src="docs/assets/banner.png" alt="setup-keg: Install Keg for Github Actions workflow" width="880"></p>
 
-[[https://github.com/conao3/setup-keg/blob/master/LICENSE][https://img.shields.io/github/license/conao3/setup-keg.svg?style=flat-square]]
-[[https://github.com/conao3/setup-keg/releases][https://img.shields.io/github/tag/conao3/setup-keg.svg?style=flat-square]]
-[[https://github.com/conao3/setup-keg/actions][https://img.shields.io/github/actions/workflow/status/conao3/setup-keg/main.yml?style=flat-square]]
+#+html: <p align="center"><strong>Install Keg for Github Actions workflow</strong></p>
+
+#+html: <p align="center"><a href="https://github.com/conao3/setup-keg/actions/workflows/workflow.yml"><img src="https://github.com/conao3/setup-keg/actions/workflows/workflow.yml/badge.svg?branch=master" alt="CI"></a> <a href="https://github.com/conao3/setup-keg/releases"><img src="https://img.shields.io/github/v/tag/conao3/setup-keg" alt="Latest tag"></a> <a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/setup-keg" alt="License"></a> <a href="https://github.com/conao3/setup-keg/stargazers"><img src="https://img.shields.io/github/stars/conao3/setup-keg?style=flat" alt="GitHub stars"></a></p>
+
+#+html: <p align="center"><a href="#overview">Overview</a> | <a href="#quick-start">Quick Start</a> | <a href="#configuration">Configuration</a> | <a href="#examples">Examples</a> | <a href="#license">License</a></p>
+
+#+html: <h1>setup-keg</h1>
 
 A GitHub Action that installs [[https://github.com/keg/keg][Keg]] for your CI workflow.
 
