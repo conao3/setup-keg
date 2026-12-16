@@ -6,8 +6,9 @@
   "main": "dist/index.js",
   "scripts": {
     "build": "esbuild src/main.ts --bundle --platform=node --target=node24 --format=cjs --minify --outfile=dist/index.js",
-    "format": "prettier --write **/*.ts",
-    "format-check": "prettier --check **/*.ts",
+    "format": "prettier --write \"{src,__tests__}/**/*.ts\"",
+    "format-check": "prettier --check \"{src,__tests__}/**/*.ts\"",
+    "typecheck": "tsc --noEmit",
     "test": "jest"
   },
   "repository": {
@@ -22,15 +23,11 @@
   "author": "Naoya Yamashita",
   "license": "Apache-2.0",
   "dependencies": {
-    "@actions/core": "^3.0.1",
-    "@actions/exec": "^3.0.0",
-    "@actions/io": "^3.0.2",
-    "@actions/tool-cache": "^4.0.0"
+    "@actions/core": "^3.0.1"
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
     "@types/node": "^26.6.12",
-    "@types/semver": "^7.8.0",
     "esbuild": "^0.28.2",
     "husky": "^9.1.7",
     "jest": "^30.5.2",

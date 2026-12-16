@@ -1,38 +1,43 @@
 import * as core from '@actions/core';
-import * as exec from '@actions/exec';
-import * as io from '@actions/io';
-import * as path from 'path';
-import * as os from 'os';
+import {spawn} from 'node:child_process';
+import {homedir} from 'node:os';
+import {dirname} from 'node:path';
+import {errorMessage, installKeg, resolveInstall} from './install';
 
-async function run() {
+function runCommand(file: string, args: string[]): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(file, args, {stdio: 'inherit'});
+    child.once('error', reject);
+    child.once('close', (code, signal) => {
+      if (code === 0) resolve();
+      else
+        reject(
+          new Error(
+            file +
+              (signal
+                ? ' was terminated by ' + signal
+                : ' exited with code ' + code)
+          )
+        );
+    });
+  });
+}
+
+async function run(): Promise<void> {
+  const options = resolveInstall(
+    core.getInput('version'),
+    core.getInput('install-path'),
+    homedir()
+  );
+
+  core.startGroup('Install Keg ' + options.version);
   try {
-    const version =
-      core.getInput('version') == 'snapshot'
-        ? 'master'
-        : core.getInput('version');
-    const archive_name =
-      core.getInput('version') == 'snapshot' ? 'master.zip' : `v${version}.zip`;
-    const home = os.homedir();
-    const tmp = os.tmpdir();
-
-    core.startGroup('Fetch Keg');
-    await exec.exec('curl', [
-      '-L',
-      `https://github.com/conao3/keg.el/archive/${archive_name}`,
-      '-o',
-      `${tmp}/${archive_name}`
-    ]);
-    await exec.exec('unzip', [`${tmp}/${archive_name}`, '-d', `${tmp}`]);
-    const options = {recursive: true, force: false};
-    await io.mv(`${tmp}/keg.el-${version}`, `${home}/.keg`, options);
-    core.addPath(`${home}/.keg/bin`);
+    const executable = await installKeg(options, runCommand, core.warning);
+    core.addPath(dirname(executable));
+    core.setOutput('keg-path', executable);
+  } finally {
     core.endGroup();
-
-    // show Keg version
-    await exec.exec('keg', ['version']);
-  } catch (err) {
-    core.setFailed(err instanceof Error ? err.message : String(err));
   }
 }
 
-run();
+void run().catch(error => core.setFailed(errorMessage(error)));

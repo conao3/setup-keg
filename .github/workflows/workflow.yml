@@ -18,10 +18,20 @@ jobs:
       with:
         version: 31.1
 
-    - run: yarn install
+    - run: yarn install --frozen-lockfile
     - run: yarn run format-check
-    - run: yarn test
+    - run: yarn typecheck
+    - run: yarn test --runInBand
+    - run: yarn build
+    - run: git diff --exit-code -- dist/index.js
 
     - uses: ./
+      id: keg
       with:
         version: ${{ matrix.keg_version }}
+
+    - run: |
+        test "$(command -v keg)" = "$KEG_PATH"
+        keg version
+      env:
+        KEG_PATH: ${{ steps.keg.outputs.keg-path }}

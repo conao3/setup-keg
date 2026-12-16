@@ -10,19 +10,19 @@
 
 #+html: <h1>setup-keg</h1>
 
-A GitHub Action that installs [[https://github.com/keg/keg][Keg]] for your CI workflow.
+A GitHub Action that installs [[https://github.com/conao3/keg.el][Keg]] for your CI workflow.
 
 * Overview
 
 This action sets up Keg in your GitHub Actions workflow by:
 
-- Installing the specified version of Keg to =~/.keg=
-- Adding =~/.keg/bin= to your =PATH=
-- Initializing Keg for immediate use
+- Installing Keg to =~/.keg= by default
+- Checking that the installed launcher can run =keg version=
+- Adding the installation's =bin= directory to =PATH= for later steps
 
 * Quick Start
 
-Keg requires Emacs, so you'll need to set up Emacs first using [[https://github.com/purcell/setup-emacs][setup-emacs]].
+Set up Emacs before running this action, for example with [[https://github.com/purcell/setup-emacs][setup-emacs]]. The installer uses =curl= and =unzip= and is tested on Linux.
 
 #+begin_src yaml
 jobs:
@@ -39,11 +39,18 @@ jobs:
 
 * Configuration
 
-| Input     | Description                                      | Default      |
-|-----------+--------------------------------------------------+--------------|
-| =version= | Keg version to install (e.g., "0.8.4", "snapshot") | ="snapshot"= |
+| Input          | Description                                                           | Default      |
+|----------------+-----------------------------------------------------------------------+--------------|
+| =version=      | Keg release such as =0.8.4= (or =v0.8.4=), or =snapshot= for =master=.    | =snapshot=   |
+| =install-path= | Absolute destination directory. Its parent must already exist.        | =~/.keg=     |
 
-See the [[https://github.com/keg/keg/releases][Keg releases page]] for available versions.
+An existing destination is never reused or overwritten. Choose a new
+=install-path= for a second Keg installation in the same job. The action does
+not cache downloads across jobs. See the [[https://github.com/conao3/keg.el/releases][Keg releases page]]
+for available versions.
+
+The =keg-path= output contains the absolute path to the installed
+executable. Later steps can also run =keg= directly through =PATH=.
 
 * Examples
 
@@ -62,6 +69,18 @@ jobs:
         with:
           version: 'snapshot'
       - run: keg run test
+#+end_src
+
+** Installing in a custom location
+
+#+begin_src yaml
+- uses: conao3/setup-keg@master
+  id: keg
+  with:
+    install-path: ${{ runner.temp }}/keg-ci
+- run: '"$KEG_PATH" version'
+  env:
+    KEG_PATH: ${{ steps.keg.outputs.keg-path }}
 #+end_src
 
 ** Matrix testing across multiple Emacs versions
@@ -87,10 +106,22 @@ jobs:
 
 * Contributing
 
-Contributions are welcome. Feel free to open an issue or submit a pull request.
+With Node.js 24 and Yarn Classic:
+
+#+begin_src sh
+yarn install --frozen-lockfile
+yarn format-check
+yarn typecheck
+yarn test --runInBand
+yarn build
+#+end_src
+
+The unit tests mock the download and command execution; they need neither
+Emacs nor a live GitHub connection. Commit the rebuilt =dist/index.js=
+alongside any runtime changes because GitHub Actions runs that bundle.
 
 * License
 
-MIT License. See [[https://github.com/conao3/setup-keg/blob/master/LICENSE][LICENSE]] for details.
+Apache License 2.0. See [[https://github.com/conao3/setup-keg/blob/master/LICENSE][LICENSE]] for details.
 
 Copyright (c) Naoya Yamashita ([[https://github.com/conao3][conao3]])

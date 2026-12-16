@@ -3,8 +3,15 @@ description: 'Install a specific Keg version for use in your workflow.'
 author: 'Naoya Yamashita'
 inputs:
   version:
-    description: 'The version of Emacs to install, e.g. "0.8.4", or "snapshot" for a recent development version.'
+    description: 'The Keg release to install (for example, "0.8.4" or "v0.8.4"), or "snapshot" for the current master branch.'
     default: 'snapshot'
+
+  install-path:
+    description: 'Optional absolute installation directory. Defaults to ~/.keg; the directory must not already exist.'
+
+outputs:
+  keg-path:
+    description: 'The absolute path to the installed Keg executable.'
 
 runs:
   using: 'node24'
