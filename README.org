@@ -45,12 +45,44 @@ jobs:
 | =install-path= | Absolute destination directory. Its parent must already exist.        | =~/.keg=     |
 
 An existing destination is never reused or overwritten. Choose a new
-=install-path= for a second Keg installation in the same job. The action does
-not cache downloads across jobs. See the [[https://github.com/conao3/keg.el/releases][Keg releases page]]
+=install-path= for a second Keg installation in the same job. Keg downloads are not cached across jobs. See the [[https://github.com/conao3/keg.el/releases][Keg releases page]]
 for available versions.
 
 The =keg-path= output contains the absolute path to the installed
 executable. Later steps can also run =keg= directly through =PATH=.
+
+** Optional elsmith checks
+
+Leave =elsmith-version= unset and =run-elsmith= false for Keg alone.
+Set =elsmith-version= to a release such as =v0.2.0= to install
+[[https://github.com/conao3/rust-elsmith/releases][elsmith]] on =PATH= and expose its absolute path as =elsmith-path=.
+On a cache miss the action builds the GitHub release source with
+=cargo install --locked=. Install Rust and Cargo first (Rust 1.91 or
+later for 0.2.0). The runner tool cache separates versions, operating
+systems and architectures. Hosted runners typically start with a fresh cache.
+
+Set =run-elsmith= to =true= to install elsmith (default =0.2.0=) and
+run =elsmith check check-file= on each Git-tracked regular =.el= file.
+The =elsmith-args= input supplies extra arguments split on whitespace,
+without shell expansion or quoting. The action manages the file and JSON
+output options. Findings are informational unless you pass =--fail-on
+error= or =--fail-on warning=. The =elsmith-sarif= output points to a
+combined SARIF 2.1.0 file even when findings fail the step.
+
+After checkout and Emacs setup:
+
+#+begin_src yaml
+- uses: conao3/setup-keg@master
+  id: setup
+  with:
+    run-elsmith: 'true'
+    elsmith-args: '--fail-on error'
+- uses: actions/upload-artifact@v4
+  if: always() && steps.setup.outputs.elsmith-sarif != ''
+  with:
+    name: elsmith
+    path: ${{ steps.setup.outputs.elsmith-sarif }}
+#+end_src
 
 * Examples
 

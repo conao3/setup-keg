@@ -2,7 +2,11 @@ import {constants} from 'node:fs';
 import {access, lstat, mkdtemp, rename, rm} from 'node:fs/promises';
 import * as path from 'node:path';
 
-type RunCommand = (file: string, args: string[]) => Promise<void>;
+export type RunCommand = (
+  file: string,
+  args: string[],
+  cwd?: string
+) => Promise<void>;
 
 export interface InstallOptions {
   version: string;
@@ -10,7 +14,7 @@ export interface InstallOptions {
 }
 
 const archiveBase = 'https://github.com/conao3/keg.el/archive/refs';
-const releaseVersion =
+export const releaseVersion =
   /^v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?)$/;
 
 export function resolveInstall(
@@ -59,6 +63,33 @@ async function requireMissing(destination: string): Promise<void> {
   );
 }
 
+export async function download(
+  run: RunCommand,
+  archive: string,
+  url: string
+): Promise<void> {
+  await run('curl', [
+    '-q',
+    '--fail',
+    '--location',
+    '--silent',
+    '--show-error',
+    '--proto',
+    '=https',
+    '--proto-redir',
+    '=https',
+    '--retry',
+    '2',
+    '--connect-timeout',
+    '15',
+    '--max-time',
+    '120',
+    '--output',
+    archive,
+    url
+  ]);
+}
+
 export async function installKeg(
   options: InstallOptions,
   run: RunCommand,
@@ -78,26 +109,7 @@ export async function installKeg(
   try {
     const archive = path.join(staging, 'keg.zip');
     try {
-      await run('curl', [
-        '-q',
-        '--fail',
-        '--location',
-        '--silent',
-        '--show-error',
-        '--proto',
-        '=https',
-        '--proto-redir',
-        '=https',
-        '--retry',
-        '2',
-        '--connect-timeout',
-        '15',
-        '--max-time',
-        '120',
-        '--output',
-        archive,
-        archiveBase + '/' + archiveRef + '.zip'
-      ]);
+      await download(run, archive, archiveBase + '/' + archiveRef + '.zip');
     } catch (error) {
       throw new Error(
         'Failed to download Keg ' + version + ': ' + errorMessage(error)

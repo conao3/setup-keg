@@ -9,7 +9,23 @@ inputs:
   install-path:
     description: 'Optional absolute installation directory. Defaults to ~/.keg; the directory must not already exist.'
 
+  elsmith-version:
+    description: 'Install a rust-elsmith release such as v0.2.0. Defaults to 0.2.0 when checks are enabled.'
+
+  run-elsmith:
+    description: 'Check Git-tracked Emacs Lisp files and write a SARIF report.'
+    default: 'false'
+
+  elsmith-args:
+    description: 'Whitespace-separated check-file arguments such as --fail-on warning.'
+
 outputs:
+  elsmith-path:
+    description: 'Absolute path to the optional elsmith executable.'
+
+  elsmith-sarif:
+    description: 'Absolute path to the SARIF report when checks run.'
+
   keg-path:
     description: 'The absolute path to the installed Keg executable.'
 
