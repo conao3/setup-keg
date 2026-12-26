@@ -37,7 +37,7 @@ export function resolveInstall(
     return {version: 'snapshot', installPath: normalized};
   }
   const match = releaseVersion.exec(version);
-  if (!match || match[0] !== version || version.length > 80) {
+  if (!match || version.length > 80) {
     throw new Error(
       'version must be snapshot or a release such as 0.8.4 or v0.8.4.'
     );

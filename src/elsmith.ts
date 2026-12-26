@@ -31,7 +31,7 @@ export async function installElsmith(
     path.join(homedir(), '.cache')
 ): Promise<string> {
   const match = releaseVersion.exec(version);
-  if (!match || match[0] !== version || version.length > 80)
+  if (!match || version.length > 80)
     throw new Error('elsmith-version must be a release such as v0.2.0');
   const tag = 'v' + match[1];
   const root = path.resolve(
@@ -70,7 +70,16 @@ export async function installElsmith(
     );
     const bin = path.join(output, 'bin');
     await verify(path.join(bin, 'elsmith'));
-    await rename(bin, destination);
+    try {
+      await rename(bin, destination);
+    } catch (error) {
+      const {code} = error as NodeJS.ErrnoException;
+      if (code !== 'ENOTEMPTY' && code !== 'EEXIST') throw error;
+      // Another job cached this release first; use its executable if valid.
+      await verify(executable).catch(() => {
+        throw error;
+      });
+    }
     return executable;
   } finally {
     await rm(staging, {recursive: true, force: true});
@@ -127,7 +136,11 @@ export async function checkProject(
   let failed = false;
   for (const file of stdout.split('\0').filter(Boolean)) {
     const absolute = path.resolve(cwd, file);
-    if (!(await lstat(absolute)).isFile()) continue;
+    // Sparse checkouts and deletions leave tracked files out of the worktree.
+    const stats = await lstat(absolute).catch(error => {
+      if (error.code !== 'ENOENT') throw error;
+    });
+    if (!stats?.isFile()) continue;
     const report = await execute(
       tool,
       ['check', 'check-file', '--file', absolute, ...args],

@@ -70,6 +70,42 @@ test('cleans staging and never caches an incomplete installation', async () => {
   ).toEqual([]);
 });
 
+test('concurrent installs share the first cached executable', async () => {
+  let waiting = 0;
+  let release = () => {};
+  const bothBuilding = new Promise<void>(resolve => (release = resolve));
+  const run = jest.fn(async (file: string, args: string[], cwd?: string) => {
+    if (file !== 'cargo') return;
+    const bin = join(cwd!, 'install', 'bin');
+    await mkdir(bin, {recursive: true});
+    await writeFile(join(bin, 'elsmith'), 'tool', {mode: 0o755});
+    if (++waiting === 2) release();
+    await bothBuilding;
+  });
+  const [first, second] = await Promise.all([
+    installElsmith('0.2.0', run, root),
+    installElsmith('0.2.0', run, root)
+  ]);
+  expect(second).toBe(first);
+  expect(await readFile(first, 'utf8')).toBe('tool');
+  expect(await readdir(join(first, '..', '..'))).toEqual(['v0.2.0']);
+});
+
+test('rejects an occupied cache entry without a valid executable', async () => {
+  const run = jest.fn(async (file: string, args: string[], cwd?: string) => {
+    if (file !== 'cargo') return;
+    const bin = join(cwd!, 'install', 'bin');
+    await mkdir(bin, {recursive: true});
+    await writeFile(join(bin, 'elsmith'), 'tool', {mode: 0o755});
+    await mkdir(join(cwd!, '..', 'v0.2.0'));
+    await writeFile(join(cwd!, '..', 'v0.2.0', 'other'), '');
+  });
+  await expect(installElsmith('0.2.0', run, root)).rejects.toMatchObject({
+    code: expect.stringMatching(/^(ENOTEMPTY|EEXIST)$/),
+    syscall: 'rename'
+  });
+});
+
 describe('project checks', () => {
   let tool: string;
   beforeEach(async () => {
@@ -117,6 +153,29 @@ process.exitCode=${status};
           }
         }
       ]
+    });
+  });
+
+  test('skips tracked files missing from the worktree', async () => {
+    await writeFile(
+      tool,
+      `#!/bin/sh
+echo '{"Diagnostics":[{"Code":"c","Severity":"error","Message":"m","Line":0,"Character":0}]}'
+`,
+      {mode: 0o755}
+    );
+    await rm(join(root, 'b.el'));
+    const {report} = await checkProject(tool, [], root, root);
+    const {results} = JSON.parse(await readFile(report, 'utf8')).runs[0];
+    expect(results).toHaveLength(1);
+    expect(results[0].locations[0].physicalLocation.artifactLocation.uri).toBe(
+      'src/a%20%23.el'
+    );
+  });
+
+  test('keeps a missing elsmith executable fatal', async () => {
+    await expect(checkProject(tool, [], root, root)).rejects.toMatchObject({
+      code: 'ENOENT'
     });
   });
 
