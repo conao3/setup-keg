@@ -6,154 +6,63 @@
 
 #+html: <p align="center"><a href="https://github.com/conao3/setup-keg/actions/workflows/workflow.yml"><img src="https://github.com/conao3/setup-keg/actions/workflows/workflow.yml/badge.svg?branch=master" alt="CI"></a> <a href="https://github.com/conao3/setup-keg/releases"><img src="https://img.shields.io/github/v/tag/conao3/setup-keg" alt="Latest tag"></a> <a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/setup-keg" alt="License"></a> <a href="https://github.com/conao3/setup-keg/stargazers"><img src="https://img.shields.io/github/stars/conao3/setup-keg?style=flat" alt="GitHub stars"></a></p>
 
-#+html: <p align="center"><a href="#overview">Overview</a> | <a href="#quick-start">Quick Start</a> | <a href="#configuration">Configuration</a> | <a href="#examples">Examples</a> | <a href="#license">License</a></p>
+* setup-keg
 
-#+html: <h1>setup-keg</h1>
+Emacs Lisp repositories using [[https://github.com/conao3/keg.el][Keg]] need a repeatable way to install Keg and optional static analysis tooling on Linux GitHub Actions runners. =setup-keg= is a Node 24 GitHub Action (=dist/index.js=) that installs Keg and exposes its binary path for subsequent workflow steps.
 
-A GitHub Action that installs [[https://github.com/conao3/keg.el][Keg]] for your CI workflow.
+** Quick start
 
-* Overview
-
-This action sets up Keg in your GitHub Actions workflow by:
-
-- Installing Keg to =~/.keg= by default
-- Checking that the installed launcher can run =keg version=
-- Adding the installation's =bin= directory to =PATH= for later steps
-
-* Quick Start
-
-Set up Emacs before running this action, for example with [[https://github.com/purcell/setup-emacs][setup-emacs]]. The installer uses =curl= and =unzip= and is tested on Linux.
+Add =conao3/setup-keg@v2.0.1= to a Linux job before invoking =keg= commands:
 
 #+begin_src yaml
+name: CI
+on: [push, pull_request]
+
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: purcell/setup-emacs@master
+      - uses: conao3/setup-keg@v2.0.1
         with:
-          version: '29.1'
-      - uses: conao3/setup-keg@master
-      - run: keg run test
+          version: v0.8.4
+      - run: keg install
+      - run: keg exec ert-runner
 #+end_src
 
-* Configuration
+** Example with elsmith
 
-| Input          | Description                                                           | Default      |
-|----------------+-----------------------------------------------------------------------+--------------|
-| =version=      | Keg release such as =0.8.4= (or =v0.8.4=), or =snapshot= for =master=.    | =snapshot=   |
-| =install-path= | Absolute destination directory. Its parent must already exist.        | =~/.keg=     |
-
-An existing destination is never reused or overwritten. Choose a new
-=install-path= for a second Keg installation in the same job. Keg downloads are not cached across jobs. See the [[https://github.com/conao3/keg.el/releases][Keg releases page]]
-for available versions.
-
-The =keg-path= output contains the absolute path to the installed
-executable. Later steps can also run =keg= directly through =PATH=.
-
-** Optional elsmith checks
-
-Leave =elsmith-version= unset and =run-elsmith= false for Keg alone.
-Set =elsmith-version= to a release such as =v0.2.0= to install
-[[https://github.com/conao3/rust-elsmith/releases][elsmith]] on =PATH= and expose its absolute path as =elsmith-path=.
-On a cache miss the action builds the GitHub release source with
-=cargo install --locked=. Install Rust and Cargo first (Rust 1.91 or
-later for 0.2.0). The runner tool cache separates versions, operating
-systems and architectures. Hosted runners typically start with a fresh cache.
-
-Set =run-elsmith= to =true= to install elsmith (default =0.2.0=) and
-run =elsmith check check-file= on each Git-tracked regular =.el= file.
-The =elsmith-args= input supplies extra arguments split on whitespace,
-without shell expansion or quoting. The action manages the file and JSON
-output options. Findings are informational unless you pass =--fail-on
-error= or =--fail-on warning=. The =elsmith-sarif= output points to a
-combined SARIF 2.1.0 file even when findings fail the step.
-
-After checkout and Emacs setup:
+Enable [[https://github.com/conao3/rust-elsmith][elsmith]] to run static checks alongside Keg and capture the SARIF report path from the step output:
 
 #+begin_src yaml
-- uses: conao3/setup-keg@master
-  id: setup
-  with:
-    run-elsmith: 'true'
-    elsmith-args: '--fail-on error'
-- uses: actions/upload-artifact@v4
-  if: always() && steps.setup.outputs.elsmith-sarif != ''
-  with:
-    name: elsmith
-    path: ${{ steps.setup.outputs.elsmith-sarif }}
-#+end_src
-
-* Examples
-
-** Testing with a specific Emacs version
-
-#+begin_src yaml
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: purcell/setup-emacs@master
+      - id: keg
+        uses: conao3/setup-keg@v2.0.1
         with:
-          version: '29.1'
-      - uses: conao3/setup-keg@master
-        with:
-          version: 'snapshot'
-      - run: keg run test
+          version: snapshot
+          elsmith-version: v0.1.0
+          run-elsmith: true
+          elsmith-args: "--format sarif"
+      - run: echo "SARIF report at ${{ steps.keg.outputs.elsmith-sarif }}"
 #+end_src
 
-** Installing in a custom location
+** Inputs
 
-#+begin_src yaml
-- uses: conao3/setup-keg@master
-  id: keg
-  with:
-    install-path: ${{ runner.temp }}/keg-ci
-- run: '"$KEG_PATH" version'
-  env:
-    KEG_PATH: ${{ steps.keg.outputs.keg-path }}
-#+end_src
+| Input             | Default    | Description                                                                |
+|-------------------+------------+----------------------------------------------------------------------------|
+| =version=         | =snapshot= | Keg version to install (=snapshot= or a release tag such as =v0.8.4=).     |
+| =install-path=    | =~/.keg=   | Optional absolute destination path; must point to a non-existent path.     |
+| =elsmith-version= |            | Optional =conao3/rust-elsmith= release tag to install.                     |
+| =run-elsmith=     | =false=    | Set to =true= to execute =elsmith= after installation.                     |
+| =elsmith-args=    |            | Additional CLI arguments forwarded to =elsmith= when =run-elsmith= is set. |
 
-** Matrix testing across multiple Emacs versions
+** Outputs
 
-#+begin_src yaml
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        emacs_version:
-          - '28.2'
-          - '29.1'
-          - 'snapshot'
-    steps:
-      - uses: actions/checkout@v4
-      - uses: purcell/setup-emacs@master
-        with:
-          version: ${{ matrix.emacs_version }}
-      - uses: conao3/setup-keg@master
-      - run: keg run test
-#+end_src
+| Output          | Description                                               |
+|-----------------+-----------------------------------------------------------|
+| =keg-path=      | Path to the installed =keg= executable.                   |
+| =elsmith-path=  | Path to the installed =elsmith= executable, when enabled. |
+| =elsmith-sarif= | Path to the generated SARIF file, when produced.          |
 
-* Contributing
+** License
 
-With Node.js 24 and Yarn Classic:
-
-#+begin_src sh
-yarn install --frozen-lockfile
-yarn format-check
-yarn typecheck
-yarn test --runInBand
-yarn build
-#+end_src
-
-The unit tests mock the download and command execution; they need neither
-Emacs nor a live GitHub connection. Commit the rebuilt =dist/index.js=
-alongside any runtime changes because GitHub Actions runs that bundle.
-
-* License
-
-Apache License 2.0. See [[https://github.com/conao3/setup-keg/blob/master/LICENSE][LICENSE]] for details.
-
-Copyright (c) Naoya Yamashita ([[https://github.com/conao3][conao3]])
+Licensed under the Apache License, Version 2.0. See [[file:LICENSE][LICENSE]] for details.
